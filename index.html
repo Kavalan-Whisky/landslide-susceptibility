@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>土石流／山崩潛勢模型 — 教學互動模擬</title>
+<meta name="description" content="以坡度、雨量、地質、植被與前期土壤含水量計算山坡崩塌潛勢的教學簡化模型，非官方警戒值。">
+<style>
+:root{--bg:#141a12;--panel:#1e271b;--panel2:#27331f;--ink:#eef3e4;--muted:#a9b89a;--line:#3a4a30;--accent:#e0a458;--green:#7fc96b;--yellow:#f2d24b;--orange:#f08c3c;--red:#e5484d;--radius:14px}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;background:linear-gradient(180deg,#10150e,var(--bg) 220px);color:var(--ink);line-height:1.55}
+header{padding:22px 16px 6px;max-width:1120px;margin:0 auto}
+h1{margin:0;font-size:clamp(1.5rem,4.5vw,2.3rem);letter-spacing:.02em}
+h1 .sub{display:block;font-size:.95rem;color:var(--accent);font-weight:600;margin-top:4px}
+.lead{color:var(--muted);max-width:760px;margin:8px 0 0}
+.warn{max-width:1120px;margin:14px auto 0;padding:0 16px}
+.warn div{background:#3a2a14;border:1px solid #8a6420;border-radius:var(--radius);padding:10px 14px;font-size:.92rem}
+main{max-width:1120px;margin:0 auto;padding:16px;display:grid;gap:16px}
+@media(min-width:880px){main{grid-template-columns:400px 1fr;align-items:start}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+.card h2{margin:0 0 10px;font-size:1.08rem}
+.card h3{margin:14px 0 6px;font-size:.98rem;color:var(--accent)}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}
+button{font:inherit;cursor:pointer;border-radius:999px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);padding:7px 14px}
+button:hover{border-color:var(--accent)}
+button.active{background:var(--accent);color:#241a08;border-color:var(--accent);font-weight:700}
+.factor{margin:14px 0}
+.factor label{display:flex;justify-content:space-between;gap:8px;font-weight:600;font-size:.95rem}
+.factor label output{color:var(--accent);font-variant-numeric:tabular-nums;white-space:nowrap}
+.factor p{margin:2px 0 6px;color:var(--muted);font-size:.82rem}
+input[type=range]{width:100%;accent-color:var(--accent);height:28px}
+select{width:100%;font:inherit;padding:9px;border-radius:10px;background:var(--panel2);color:var(--ink);border:1px solid var(--line)}
+.scorewrap{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.score{font-size:3.2rem;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.risk{font-size:1.35rem;font-weight:800;padding:4px 16px;border-radius:999px;color:#141a12}
+.risk-low{background:var(--green)}.risk-mid{background:var(--yellow)}.risk-high{background:var(--orange)}.risk-extreme{background:var(--red);color:#fff}
+.gauge{height:16px;border-radius:8px;background:linear-gradient(90deg,var(--green) 0 25%,var(--yellow) 25% 50%,var(--orange) 50% 75%,var(--red) 75% 100%);position:relative;margin:12px 0 4px}
+.gauge .needle{position:absolute;top:-5px;width:4px;height:26px;background:#fff;border-radius:2px;box-shadow:0 0 0 1px #0008;transition:left .25s}
+.gauge-labels{display:flex;justify-content:space-between;color:var(--muted);font-size:.78rem}
+.contrib{margin-top:10px;display:grid;gap:7px}
+.contrib .row{display:grid;grid-template-columns:96px 1fr 74px;gap:8px;align-items:center;font-size:.86rem}
+.contrib .bar{height:12px;background:#10150e;border-radius:6px;overflow:hidden}
+.contrib .bar i{display:block;height:100%;background:var(--accent);transition:width .25s}
+.contrib .val{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
+svg{width:100%;height:auto;display:block}
+.formula{background:#10150e;border:1px solid var(--line);border-radius:10px;padding:12px 14px;font-size:.88rem;overflow-x:auto}
+.formula code{color:var(--yellow);white-space:pre-wrap;word-break:break-word}
+table{width:100%;border-collapse:collapse;font-size:.9rem}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left}
+th{color:var(--accent)}
+ul{margin:6px 0;padding-left:20px}
+.muted{color:var(--muted);font-size:.88rem}
+.grid2{display:grid;gap:16px}
+@media(min-width:880px){.grid2{grid-template-columns:1fr 1fr}}
+footer{max-width:1120px;margin:0 auto;padding:8px 16px 34px;color:var(--muted);font-size:.85rem}
+footer .box{border-top:1px solid var(--line);padding-top:14px}
+.advice{border-left:4px solid var(--accent);padding:8px 12px;background:var(--panel2);border-radius:0 10px 10px 0;margin-top:12px}
+</style>
+</head>
+<body>
+<header>
+  <h1>⛰️ 土石流／山崩潛勢模型<span class="sub">坡度 × 雨量 × 地質 × 植被 × 前期含水 — 教學互動模擬</span></h1>
+  <p class="lead">調整五個致災因子，即時計算山坡的相對崩塌潛勢分數，觀察剖面圖中地下水位上升、土層飽和與潛在滑動面的變化，理解為什麼「雨下在已經濕透的陡坡上」最危險。</p>
+</header>
+<div class="warn"><div>⚠️ <strong>教學簡化模型，非官方警戒值。</strong>本頁分數僅供教育理解因子關係，不能用於判斷真實地點的安全性。實際土石流警戒以<strong>農業部農村發展及水土保持署（水保署）</strong>發布的警戒雨量與疏散資訊為準；豪雨期間請遠離溪流與陡坡，聽從地方政府疏散指示。</div></div>
+
+<main>
+  <section class="card" aria-label="因子控制">
+    <h2>🎛️ 致災因子</h2>
+    <div class="presets" id="presets" role="group" aria-label="情境預設"></div>
+    <p class="muted" id="presetNote"></p>
+
+    <div class="factor">
+      <label for="slope">坡度 <output id="slopeOut"></output></label>
+      <p>坡面傾角。台灣山坡地常見 25–45°，越陡重力沿坡分量越大。</p>
+      <input type="range" id="slope" min="0" max="60" step="1">
+    </div>
+    <div class="factor">
+      <label for="rain">24 小時累積雨量 <output id="rainOut"></output></label>
+      <p>颱風豪雨單日可達 300–600 mm 以上；水保署警戒基準值依地區約 200–600 mm 不等（概念值）。</p>
+      <input type="range" id="rain" min="0" max="800" step="5">
+    </div>
+    <div class="factor">
+      <label for="geology">地質類型</label>
+      <p>岩層強度、風化程度與順向坡構造決定「先天體質」。</p>
+      <select id="geology"></select>
+    </div>
+    <div class="factor">
+      <label for="veg">植被覆蓋率 <output id="vegOut"></output></label>
+      <p>根系固土、樹冠截留雨水；裸露或開發過的坡面防護最弱。</p>
+      <input type="range" id="veg" min="0" max="100" step="1">
+    </div>
+    <div class="factor">
+      <label for="moisture">前期土壤含水（飽和度） <output id="moistureOut"></output></label>
+      <p>連日降雨後土壤已接近飽和，新雨幾乎全部轉為孔隙水壓與逕流。</p>
+      <input type="range" id="moisture" min="0" max="100" step="1">
+    </div>
+    <div class="presets">
+      <button type="button" id="rainPlus">🌧️ 雨量 +100 mm</button>
+      <button type="button" id="rainMinus">☀️ 雨量 −100 mm</button>
+    </div>
+  </section>
+
+  <div style="display:grid;gap:16px">
+    <section class="card" aria-label="潛勢結果">
+      <h2>📊 潛勢分數</h2>
+      <div class="scorewrap">
+        <div class="score" id="scoreNum">–</div>
+        <div>
+          <span class="risk" id="riskBadge">–</span>
+          <div class="muted" id="riskDesc" style="margin-top:6px"></div>
+        </div>
+      </div>
+      <div class="gauge"><div class="needle" id="needle"></div></div>
+      <div class="gauge-labels"><span>0 低</span><span>25 中</span><span>50 高</span><span>75 極高</span><span>100</span></div>
+      <h3>各因子貢獻（加權後分數）</h3>
+      <div class="contrib" id="contrib"></div>
+      <div class="advice" id="advice"></div>
+    </section>
+
+    <section class="card" aria-label="山坡剖面示意">
+      <h2>🏔️ 山坡剖面示意（隨因子變化）</h2>
+      <div id="scene"></div>
+      <p class="muted">示意圖：坡面角度隨坡度、雨絲密度隨雨量、樹木數量隨植被覆蓋、地下水位與飽和土層隨含水量與雨量變化；潛勢高時出現紅色虛線潛在滑動面。非真實地形剖面。</p>
+    </section>
+
+    <section class="card" aria-label="雨量敏感度">
+      <h2>📈 雨量敏感度曲線</h2>
+      <div id="curve"></div>
+      <p class="muted">固定其他因子、只改變 24 小時雨量時的分數變化。曲線越陡，代表該坡面對新增降雨越敏感。</p>
+    </section>
+  </div>
+
+  <section class="card" style="grid-column:1/-1" aria-label="模型公式">
+    <h2>🧮 透明公式（教學簡化）</h2>
+    <div class="formula"><code id="formulaText"></code></div>
+    <div class="grid2">
+      <div>
+        <h3>地質因子分數</h3>
+        <table id="geoTable"><thead><tr><th>地質類型</th><th>分數</th><th>說明</th></tr></thead><tbody></tbody></table>
+      </div>
+      <div>
+        <h3>風險分級</h3>
+        <table>
+          <thead><tr><th>分數</th><th>等級</th><th>教學意涵</th></tr></thead>
+          <tbody>
+            <tr><td>0 – &lt;25</td><td>🟢 低</td><td>因子組合不利於崩塌，仍須留意極端事件</td></tr>
+            <tr><td>25 – &lt;50</td><td>🟡 中</td><td>部分因子偏高，豪雨時需提高警覺</td></tr>
+            <tr><td>50 – &lt;75</td><td>🟠 高</td><td>多項因子同時不利，接近失穩條件</td></tr>
+            <tr><td>75 – 100</td><td>🔴 極高</td><td>陡坡＋豪雨＋飽和的典型致災組合</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" style="grid-column:1/-1" aria-label="台灣脈絡">
+    <h2>🇹🇼 台灣脈絡：土石流潛勢溪流</h2>
+    <div class="grid2">
+      <div>
+        <p>台灣山地陡峭、地質年輕破碎，加上颱風與梅雨帶來集中豪雨，是全球土石流與山崩災害最頻繁的地區之一。水保署劃設了<strong>一千七百多條「土石流潛勢溪流」</strong>（數量隨調查滾動更新，此為概念量級），分布於全台山區聚落上游，並依各溪流的警戒雨量基準值發布黃色／紅色警戒。</p>
+        <p>真實警戒不只看單日雨量，還綜合<strong>有效累積雨量</strong>（前期降雨衰減加權）、雨量站即時觀測與現地巡查——這正是本模型「前期含水」與「雨量×含水交互項」想傳達的概念。</p>
+      </div>
+      <div>
+        <h3 style="margin-top:0">豪雨期間的保命原則</h3>
+        <ul>
+          <li>收到疏散通知立即撤離，不要等待雨停或觀望溪水。</li>
+          <li>遠離溪流、野溪與陡坡下方，勿在橋上停留觀看。</li>
+          <li>聽到山區異常聲響、溪水突然混濁或斷流，往高處側向避難。</li>
+          <li>事先查詢住家是否位於土石流潛勢溪流影響範圍與避難處所。</li>
+          <li>雨後數日土壤仍飽和，崩塌可能延遲發生，保持警戒。</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer><div class="box">
+  <p><strong>免責聲明：</strong>本網站為非官方、非營利之教育用途互動模型，所有分數、剖面圖與雨量門檻均為教學簡化與示意，<strong>不是</strong>官方警戒值，也不能用於任何真實地點的安全判斷、防災決策或工程評估。實際土石流與山崩警戒、疏散資訊，請以農業部農村發展及水土保持署、中央氣象署及地方政府發布為準。地質分數與權重為教學設定，未經現地調查校正。</p>
+  <p>資料概念來源：水保署土石流防災資訊網之潛勢溪流與警戒雨量概念（僅概念引用，未串接即時資料）。</p>
+</div></footer>
+
+<script>
+'use strict';
+var WEIGHTS={slope:0.25,rain:0.30,geology:0.20,veg:0.10,moisture:0.15};
+var GEOLOGY=[
+ {id:'granite',name:'堅硬岩盤（花崗岩等）',score:20,desc:'岩體完整、風化淺，較不易崩塌'},
+ {id:'sandstone',name:'砂岩／頁岩互層',score:45,desc:'軟硬互層，頁岩遇水軟化'},
+ {id:'shale',name:'破碎頁岩／板岩',score:65,desc:'節理發達、易風化崩解'},
+ {id:'dip-slope',name:'順向坡（岩層傾向坡外）',score:85,desc:'層面即滑動面，豪雨易整片滑落'},
+ {id:'colluvium',name:'崩積土／舊崩塌堆積',score:95,desc:'鬆散堆積物，飽和後極易再啟動成土石流'}
+];
+var PRESETS=[
+ {id:'dry',name:'☀️ 乾季',note:'乾季：雨量低、土壤乾燥、堅硬岩盤加上完整植被，潛勢處於低檔。',values:{slope:25,rain:5,geology:'granite',veg:85,moisture:10}},
+ {id:'plum-rain',name:'🌦️ 梅雨鋒面',note:'梅雨鋒面：連日降雨使土壤逐漸飽和，中等雨量也可能致災。',values:{slope:32,rain:220,geology:'shale',veg:65,moisture:75}},
+ {id:'typhoon',name:'🌀 颱風豪雨',note:'颱風豪雨：單日數百毫米落在已飽和的陡坡上，是台灣最典型的致災組合。',values:{slope:38,rain:550,geology:'colluvium',veg:55,moisture:90}},
+ {id:'developed',name:'🏗️ 開發裸露坡',note:'開發裸露坡：植被移除＋順向坡，中等雨量即大幅拉高潛勢。',values:{slope:30,rain:180,geology:'dip-slope',veg:10,moisture:55}}
+];
+var state={slope:32,rain:220,geology:'shale',veg:65,moisture:75,preset:'plum-rain'};
+function clamp(v,lo,hi){return Math.min(hi,Math.max(lo,v));}
+function geologyById(id){for(var i=0;i<GEOLOGY.length;i++)if(GEOLOGY[i].id===id)return GEOLOGY[i];return null;}
+function subScores(inp){
+  var g=geologyById(inp.geology)||GEOLOGY[0];
+  return {
+    slope:clamp((inp.slope-5)/40*100,0,100),
+    rain:100*Math.sqrt(clamp(inp.rain,0,500)/500),
+    geology:g.score,
+    veg:clamp(100-inp.veg,0,100),
+    moisture:clamp(inp.moisture,0,100)
+  };
+}
+function computeScore(inp){
+  var s=subScores(inp);
+  var parts={},base=0;
+  for(var k in WEIGHTS){parts[k]=s[k]*WEIGHTS[k];base+=parts[k];}
+  var synergy=8*(s.rain/100)*(s.moisture/100);
+  var total=clamp(base+synergy,0,100);
+  return {total:total,base:base,synergy:synergy,sub:s,parts:parts,risk:classify(total)};
+}
+function classify(total){
+  if(total<25)return{id:'low',label:'低',desc:'因子組合不利於崩塌'};
+  if(total<50)return{id:'mid',label:'中',desc:'部分因子偏高，豪雨需警覺'};
+  if(total<75)return{id:'high',label:'高',desc:'多項因子同時不利，接近失穩'};
+  return{id:'extreme',label:'極高',desc:'典型致災組合，務必遠離'};
+}
+function adviceFor(riskId){
+  return {
+    low:'🟢 目前組合相對穩定；但極端降雨或地震仍可能觸發崩塌，山區活動仍應留意天氣。',
+    mid:'🟡 已有不利因子累積：豪雨期間避免前往溪流與陡坡，留意官方警戒發布。',
+    high:'🟠 接近失穩條件：若為真實地點，應準備撤離並密切關注水保署警戒與地方疏散通知。',
+    extreme:'🔴 極高潛勢組合：真實情境下應立即遠離潛勢溪流與坡腳，依指示疏散至避難處所。'
+  }[riskId];
+}
+var FACTOR_LABELS={slope:'坡度（25%）',rain:'雨量（30%）',geology:'地質（20%）',veg:'植被不足（10%）',moisture:'前期含水（15%）'};
+
+function $(id){return document.getElementById(id);}
+function renderScene(inp,result){
+  var W=720,H=360,groundY=300;
+  var ang=clamp(inp.slope,4,55)*Math.PI/180;
+  var toeX=470,toeY=groundY;
+  var run=300,rise=Math.tan(ang)*run;
+  if(rise>235){rise=235;run=rise/Math.tan(ang);}
+  var crestX=toeX-run,crestY=toeY-rise;
+  var sat=clamp((inp.moisture*0.6+Math.min(inp.rain,500)/500*40)/100,0,1);
+  var soilDepth=34;
+  function slopePoint(t){return [crestX+(toeX-crestX)*t,crestY+(toeY-crestY)*t];}
+  var trees='',treeCount=Math.round(inp.veg/100*9);
+  for(var i=0;i<treeCount;i++){
+    var t=0.06+ (i/Math.max(1,treeCount-1||1))*0.82, p=slopePoint(t);
+    var th=20+((i*37)%14);
+    trees+='<g stroke="#2f5d2a" stroke-width="3"><line x1="'+p[0].toFixed(1)+'" y1="'+p[1].toFixed(1)+'" x2="'+p[0].toFixed(1)+'" y2="'+(p[1]-th*0.45).toFixed(1)+'"/></g>'
+      +'<circle cx="'+p[0].toFixed(1)+'" cy="'+(p[1]-th*0.75).toFixed(1)+'" r="'+(th*0.42).toFixed(1)+'" fill="#3f7d36" opacity="0.92"/>';
+  }
+  var rainLines='',drops=Math.round(clamp(inp.rain,0,600)/600*70);
+  for(var j=0;j<drops;j++){
+    var rx=(j*97)%W, ry=(j*53)%190;
+    rainLines+='<line x1="'+rx+'" y1="'+ry+'" x2="'+(rx-5)+'" y2="'+(ry+16)+'" stroke="#7db8e8" stroke-width="1.6" opacity="0.65"/>';
+  }
+  var waterY=groundY-6-sat*90;
+  var fail='';
+  if(result.total>=50){
+    var a=slopePoint(0.12),b=slopePoint(0.92);
+    var mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2+soilDepth*0.9;
+    fail='<path d="M'+a[0].toFixed(1)+' '+a[1].toFixed(1)+' Q'+mx.toFixed(1)+' '+my.toFixed(1)+' '+b[0].toFixed(1)+' '+b[1].toFixed(1)+'" fill="none" stroke="#e5484d" stroke-width="3" stroke-dasharray="8 6"/>'
+      +'<text x="'+(mx-40)+'" y="'+(my+22)+'" fill="#ff8a8e" font-size="14" font-weight="700">潛在滑動面</text>';
+  }
+  var streamH=4+clamp(inp.rain,0,600)/600*16;
+  var satColor=sat>0.66?'#5b3a24':(sat>0.4?'#7a5230':'#8a6a42');
+  $('scene').innerHTML=
+  '<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="山坡剖面示意圖">'
+  +'<rect width="'+W+'" height="'+H+'" fill="#1a2417"/>'
+  +rainLines
+  +'<polygon points="0,'+groundY+' '+crestX.toFixed(1)+','+crestY.toFixed(1)+' '+toeX+','+toeY+' '+W+','+groundY+' '+W+','+H+' 0,'+H+'" fill="#4a4238"/>'
+  +'<polygon points="'+crestX.toFixed(1)+','+crestY.toFixed(1)+' '+toeX+','+toeY+' '+(toeX-14)+','+(toeY+soilDepth)+' '+(crestX-6).toFixed(1)+','+(crestY+soilDepth).toFixed(1)+'" fill="'+satColor+'"/>'
+  +'<rect x="0" y="'+waterY.toFixed(1)+'" width="'+toeX+'" height="'+(H-waterY).toFixed(1)+'" fill="#3d7ab8" opacity="'+(0.12+sat*0.4).toFixed(2)+'"/>'
+  +'<line x1="10" y1="'+waterY.toFixed(1)+'" x2="'+(toeX-30)+'" y2="'+waterY.toFixed(1)+'" stroke="#7db8e8" stroke-width="2" stroke-dasharray="6 4"/>'
+  +'<text x="14" y="'+(waterY-8).toFixed(1)+'" fill="#a8d2f2" font-size="13">地下水位（飽和度約 '+Math.round(sat*100)+'%）</text>'
+  +trees+fail
+  +'<rect x="'+(toeX+26)+'" y="'+(groundY-streamH).toFixed(1)+'" width="120" height="'+streamH.toFixed(1)+'" rx="4" fill="#3d7ab8" opacity="0.9"/>'
+  +'<text x="'+(toeX+40)+'" y="'+(groundY+22)+'" fill="#a8d2f2" font-size="13">溪流</text>'
+  +'<g><rect x="596" y="'+(groundY-34)+'" width="46" height="34" fill="#c9b18c"/><polygon points="590,'+(groundY-34)+' 619,'+(groundY-56)+' 648,'+(groundY-34)+'" fill="#a84f3d"/><rect x="612" y="'+(groundY-20)+'" width="13" height="20" fill="#5b4632"/></g>'
+  +'<text x="588" y="'+(groundY+22)+'" fill="#e8dcc4" font-size="13">坡腳聚落</text>'
+  +'<text x="'+Math.max(10,crestX-8).toFixed(1)+'" y="'+Math.max(20,crestY-14).toFixed(1)+'" fill="#eef3e4" font-size="14" font-weight="700">坡度 '+inp.slope+'°</text>'
+  +'</svg>';
+}
+function renderCurve(inp,result){
+  var W=720,H=220,padL=44,padB=30,padT=14,padR=14;
+  var pts=[];
+  for(var r=0;r<=800;r+=25){
+    var copy={slope:inp.slope,rain:r,geology:inp.geology,veg:inp.veg,moisture:inp.moisture};
+    var sc=computeScore(copy).total;
+    var x=padL+(r/800)*(W-padL-padR), y=padT+(1-sc/100)*(H-padT-padB);
+    pts.push(x.toFixed(1)+','+y.toFixed(1));
+  }
+  var cx=padL+(clamp(inp.rain,0,800)/800)*(W-padL-padR);
+  var cy=padT+(1-result.total/100)*(H-padT-padB);
+  var bands='';
+  [[75,'#e5484d','極高'],[50,'#f08c3c','高'],[25,'#f2d24b','中']].forEach(function(b){
+    var y=padT+(1-b[0]/100)*(H-padT-padB);
+    bands+='<line x1="'+padL+'" y1="'+y+'" x2="'+(W-padR)+'" y2="'+y+'" stroke="'+b[1]+'" stroke-dasharray="4 4" opacity="0.7"/>'
+      +'<text x="4" y="'+(y+4)+'" fill="'+b[1]+'" font-size="12">'+b[2]+'</text>';
+  });
+  $('curve').innerHTML='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="雨量敏感度曲線">'
+    +'<rect width="'+W+'" height="'+H+'" fill="#10150e"/>'+bands
+    +'<polyline points="'+pts.join(' ')+'" fill="none" stroke="#e0a458" stroke-width="3"/>'
+    +'<circle cx="'+cx.toFixed(1)+'" cy="'+cy.toFixed(1)+'" r="7" fill="#fff" stroke="#e0a458" stroke-width="3"/>'
+    +'<text x="'+Math.min(cx+12,W-170).toFixed(1)+'" y="'+Math.max(18,cy-12).toFixed(1)+'" fill="#eef3e4" font-size="13">目前 '+inp.rain+' mm → '+result.total.toFixed(1)+' 分</text>'
+    +'<text x="'+padL+'" y="'+(H-8)+'" fill="#a9b89a" font-size="12">0 mm</text>'
+    +'<text x="'+(W-70)+'" y="'+(H-8)+'" fill="#a9b89a" font-size="12">800 mm/24h</text>'
+    +'</svg>';
+}
+function render(){
+  var inp={slope:state.slope,rain:state.rain,geology:state.geology,veg:state.veg,moisture:state.moisture};
+  var r=computeScore(inp);
+  $('slope').value=state.slope;$('rain').value=state.rain;$('geology').value=state.geology;
+  $('veg').value=state.veg;$('moisture').value=state.moisture;
+  $('slopeOut').textContent=state.slope+'°';
+  $('rainOut').textContent=state.rain+' mm';
+  $('vegOut').textContent=state.veg+'%';
+  $('moistureOut').textContent=state.moisture+'%';
+  $('scoreNum').textContent=r.total.toFixed(1);
+  var badge=$('riskBadge');
+  badge.textContent=r.risk.label+'潛勢';
+  badge.className='risk risk-'+r.risk.id;
+  $('riskDesc').textContent=r.risk.desc;
+  $('needle').style.left='calc('+r.total.toFixed(1)+'% - 2px)';
+  var html='';
+  for(var k in WEIGHTS){
+    html+='<div class="row"><span>'+FACTOR_LABELS[k]+'</span>'
+      +'<span class="bar"><i style="width:'+r.sub[k].toFixed(0)+'%"></i></span>'
+      +'<span class="val">+'+r.parts[k].toFixed(1)+' 分</span></div>';
+  }
+  html+='<div class="row"><span>雨量×含水交互</span><span class="bar"><i style="width:'+(r.synergy/8*100).toFixed(0)+'%;background:#7db8e8"></i></span>'
+    +'<span class="val">+'+r.synergy.toFixed(1)+' 分</span></div>';
+  $('contrib').innerHTML=html;
+  $('advice').textContent=adviceFor(r.risk.id);
+  var btns=$('presets').querySelectorAll('button');
+  for(var i=0;i<btns.length;i++)btns[i].classList.toggle('active',btns[i].getAttribute('data-preset')===state.preset);
+  renderScene(inp,r);
+  renderCurve(inp,r);
+  return r;
+}
+function applyPreset(id){
+  for(var i=0;i<PRESETS.length;i++){
+    if(PRESETS[i].id===id){
+      var v=PRESETS[i].values;
+      state.slope=v.slope;state.rain=v.rain;state.geology=v.geology;state.veg=v.veg;state.moisture=v.moisture;
+      state.preset=id;
+      $('presetNote').textContent=PRESETS[i].note;
+      return render();
+    }
+  }
+  return null;
+}
+function setFactor(key,value){
+  if(key==='geology'){if(!geologyById(value))return null;state.geology=value;}
+  else if(key==='slope')state.slope=clamp(Math.round(value),0,60);
+  else if(key==='rain')state.rain=clamp(Math.round(value),0,800);
+  else if(key==='veg')state.veg=clamp(Math.round(value),0,100);
+  else if(key==='moisture')state.moisture=clamp(Math.round(value),0,100);
+  else return null;
+  state.preset=null;$('presetNote').textContent='自訂因子組合。';
+  return render();
+}
+function init(){
+  var sel=$('geology');
+  GEOLOGY.forEach(function(g){
+    var o=document.createElement('option');o.value=g.id;o.textContent=g.name+'（'+g.score+' 分）';sel.appendChild(o);
+  });
+  var tbody=$('geoTable').querySelector('tbody');
+  GEOLOGY.forEach(function(g){
+    var tr=document.createElement('tr');
+    tr.innerHTML='<td>'+g.name+'</td><td>'+g.score+'</td><td>'+g.desc+'</td>';
+    tbody.appendChild(tr);
+  });
+  var wrap=$('presets');
+  PRESETS.forEach(function(p){
+    var b=document.createElement('button');b.type='button';b.textContent=p.name;
+    b.setAttribute('data-preset',p.id);
+    b.addEventListener('click',function(){applyPreset(p.id);});
+    wrap.appendChild(b);
+  });
+  ['slope','rain','veg','moisture'].forEach(function(k){
+    $(k).addEventListener('input',function(e){setFactor(k,Number(e.target.value));});
+  });
+  sel.addEventListener('change',function(e){setFactor('geology',e.target.value);});
+  $('rainPlus').addEventListener('click',function(){setFactor('rain',state.rain+100);});
+  $('rainMinus').addEventListener('click',function(){setFactor('rain',state.rain-100);});
+  $('formulaText').textContent=
+    '子分數（各 0–100）：\n'
+    +'  坡度分 = clamp((坡度° − 5) / 40 × 100)\n'
+    +'  雨量分 = 100 × √(min(雨量,500) / 500)   ← 平方根：雨量越大、邊際增幅越小\n'
+    +'  地質分 = 依類型查表（20–95）\n'
+    +'  植被分 = 100 − 植被覆蓋率%\n'
+    +'  含水分 = 前期飽和度%\n'
+    +'總分 = 0.25×坡度分 + 0.30×雨量分 + 0.20×地質分 + 0.10×植被分 + 0.15×含水分\n'
+    +'     + 8 × (雨量分/100) × (含水分/100)   ← 交互項：雨下在飽和土壤上額外加分\n'
+    +'     （最後 clamp 至 0–100）';
+  applyPreset(state.preset);
+}
+window.__app={state:state,weights:WEIGHTS,geology:GEOLOGY,presets:PRESETS,
+  computeScore:computeScore,subScores:subScores,classify:classify,
+  applyPreset:applyPreset,setFactor:setFactor,render:render,adviceFor:adviceFor};
+init();
+</script>
+</body>
+</html>
